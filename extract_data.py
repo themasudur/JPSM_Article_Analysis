@@ -1,4 +1,3 @@
-"""Rank citation records and build a DOI-deduplicated modeling corpus."""
 import argparse
 import csv
 import json
@@ -12,30 +11,25 @@ from pathlib import Path
 
 import pandas as pd
 
-STUDY = Path(__file__).resolve().parent / "study"
 WINDOWS = {"d1": range(2005, 2015), "d2": range(2015, 2025)}
 DOI_PATTERN = r"10\.\d{4,9}/[-._;()/:a-z0-9]+"
 INTRO = re.compile(r"(?im)^\s*(?:Introduction|Background)\s*\n")
-
 
 def doi_key(value):
     value = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", str(value).strip(), flags=re.I)
     return value.lower() if re.fullmatch(DOI_PATTERN, value, re.I) else ""
 
-
 def clean(text):
-    """Historical BERTopic cleanup before embedding."""
+    """BERTopic cleanup before embedding."""
     text = unicodedata.normalize("NFKC", text).replace("\u00ad", "")
     text = re.sub(r"([A-Za-z])-\s*\n\s*([a-z])", r"\1\2", text)
     text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
     text = re.sub(r"(?im)^.*(?:Journal of Pain and Symptom Management|All rights reserved|Downloaded from|https?://|www\.).*$", " ", text)
     return re.split(r"(?im)^\s*(?:References|Acknowledg(?:e?ments?|ments)|Disclosures and Acknowledgments|Appendix|Supplementary Material)\s*\n", text)[0]
 
-
 def body_start(text):
     match = INTRO.search(text)
     return text[match.start():] if match else text
-
 
 def tokenize(text, stop, normalization):
     return [
@@ -43,7 +37,6 @@ def tokenize(text, stop, normalization):
         for w in re.findall(r"[a-z]{3,}", clean(text).lower())
         if w not in stop and normalization.get(w, w) not in stop and len(w) < 30
     ]
-
 
 def as_rows(path, sheet=None):
     if path.suffix.lower() == ".xlsx":
@@ -58,18 +51,15 @@ def as_rows(path, sheet=None):
                 raise
     raise AssertionError("Unreachable")
 
-
 def write_csv(path, rows, headers):
     with path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=headers, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
 
-
 def textkey(title):
     title = str(title).replace("â€”", "—").replace("Â", "")
     return " ".join(unicodedata.normalize("NFKC", title).casefold().split())
-
 
 def load_citations(path, citation_sheet, doi_sheet):
     rows = as_rows(path, citation_sheet)
@@ -90,7 +80,6 @@ def load_citations(path, citation_sheet, doi_sheet):
         raise ValueError(f"Missing annual citation columns: {sorted(missing_columns)}")
     return rows
 
-
 def year_counts(row, window):
     out = []
     for year in WINDOWS[window]:
@@ -101,14 +90,12 @@ def year_counts(row, window):
         out.append(int(value))
     return out
 
-
 def group_dois(rows):
     groups = defaultdict(list)
     for row in rows:
         if key := doi_key(row.get("DOI", "")):
             groups[key].append(row)
     return groups
-
 
 def rank_windows(groups, n, include_ties):
     memberships = defaultdict(dict)
@@ -123,15 +110,13 @@ def rank_windows(groups, n, include_ties):
             memberships[d][f"rank_{window}"] = i
     return memberships
 
-
 def rank_study():
-    rows = as_rows(STUDY / "roster.csv")
+    rows = as_rows("roster.csv")
     roster = {r["doi"]: r for r in rows}
     assert len(roster) == len(rows) == 177
     for window in WINDOWS:
         assert sorted(int(r[f"rank_{window}"]) for r in rows if r[f"rank_{window}"]) == list(range(1, 103))
     return roster
-
 
 def pdf_text(path, first_page=False):
     args = ["pdftotext", "-enc", "UTF-8"]
@@ -139,7 +124,6 @@ def pdf_text(path, first_page=False):
         args += ["-f", "1", "-l", "1"]
     return subprocess.run(args + [str(path), "-"], check=True, capture_output=True, text=True,
                           encoding="utf-8", timeout=120).stdout
-
 
 def archive_text(path, selected, named_files):
     if not path:
@@ -161,7 +145,6 @@ def archive_text(path, selected, named_files):
             by_doi[key] = content
     return by_name | by_doi
 
-
 def pdf_index(directory, selected, named_files):
     """Match exact known filenames first, then scan page 1 for a selected DOI."""
     found = defaultdict(list)
@@ -181,7 +164,6 @@ def pdf_index(directory, selected, named_files):
             if key in selected:
                 found[key].append(path)
     return found, errors
-
 
 def choose_text(legacy_rows, paths, pdf_name, doi, archive, prefer_pdf, stop, normalization):
     def pdf_candidates():
@@ -209,7 +191,6 @@ def choose_text(legacy_rows, paths, pdf_name, doi, archive, prefer_pdf, stop, no
         if len(tokenize(cleaned, stop, normalization)) >= 100:
             return cleaned, source
     return "", ""
-
 
 def run(args):
     if args.top_n < 1:
@@ -297,7 +278,6 @@ def run(args):
     if (args.study or not args.allow_missing) and failures:
         raise SystemExit("Extraction incomplete; see missing_text.csv")
 
-
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--citations", type=Path, required=True, help="Original XLSX workbook or annual citation CSV")
@@ -313,7 +293,6 @@ def main():
     p.add_argument("--allow-missing", action="store_true", help="Allow missing text in a general rerun")
     p.add_argument("--output", type=Path, default=Path("data/processed"))
     run(p.parse_args())
-
 
 if __name__ == "__main__":
     main()
