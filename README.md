@@ -3,6 +3,7 @@
 A Python workflow for extracting article text and training a BERTopic model for the *Journal of Pain and Symptom Management* articles. The study compares two citation windows: 
 - 2005–2014 (D1) and
 - 2015–2024 (D2)
+
 The data contains 102 entries per window, 27 shared DOIs, and 177 unique articles.
 
 - [`extract_data.py`](extract_data.py): reads data, selects articles, extracts text from local PDFs or saved extracted text, and prepares corpus.
