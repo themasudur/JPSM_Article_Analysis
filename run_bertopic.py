@@ -1,4 +1,3 @@
-"""Fit one pooled BERTopic model, rank distinct terms, and export assignments."""
 import argparse
 import hashlib
 import importlib.metadata
@@ -26,10 +25,8 @@ from extract_data import STUDY, as_rows, tokenize, write_csv
 ENCODER = "sentence-transformers/all-MiniLM-L6-v2"
 REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 
-
 def embedding_key(text):
     return hashlib.sha256(text.encode()).hexdigest()
-
 
 def embed_texts(texts, model_path=None):
     import torch
@@ -68,7 +65,6 @@ def embed_texts(texts, model_path=None):
             summed[owners[j]] += lengths[j] * vec
     return normalize(summed).astype(np.float32)
 
-
 def read_baseline_embeddings(package):
     """Import only verified vectors keyed by the exact original text."""
     with zipfile.ZipFile(package) as z:
@@ -83,7 +79,6 @@ def read_baseline_embeddings(package):
         if old.shape != (len(texts), 384) or not np.isfinite(old).all():
             raise ValueError("Baseline embedding array is invalid")
         return {embedding_key(t): v for t, v in zip(texts, old)}
-
 
 def load_embeddings(rows, cache, model_path, baseline_package):
     keys = [embedding_key(r["text"]) for r in rows]
@@ -125,7 +120,6 @@ def load_embeddings(rows, cache, model_path, baseline_package):
             np.savez_compressed(f, encoder=model_id, keys=np.array(list(previous)), embeddings=np.stack(list(previous.values())))
     return embedding, model_id
 
-
 def unique_terms(weights, vocabulary, aliases, excluded, n_words):
     # First smooth and normalize topic c-TF-IDF weights. Then consolidate aliases
     # for presentation, without changing the fitted vocabulary or assignments.
@@ -149,7 +143,6 @@ def unique_terms(weights, vocabulary, aliases, excluded, n_words):
                            "kl_contribution": float(contribution[j])})
     return result
 
-
 def align_topics(raw_labels, rows, reference, n_topics):
     if not reference:
         return np.arange(n_topics), 0
@@ -161,7 +154,6 @@ def align_topics(raw_labels, rows, reference, n_topics):
     perm = np.empty(n_topics, dtype=int)
     perm[i] = j
     return perm, int(counts[i, j].sum())
-
 
 def fit_one(seed, embeddings, docs, vocabulary, n_topics):
     from bertopic import BERTopic
@@ -184,7 +176,6 @@ def fit_one(seed, embeddings, docs, vocabulary, n_topics):
     if set(labels) != set(range(n_topics)):
         raise ValueError("Fit did not produce every requested topic")
     return labels, model.c_tf_idf_.toarray()
-
 
 def run(args):
     rows = sorted((json.loads(s) for s in args.corpus.read_text(encoding="utf-8").splitlines() if s.strip()),
@@ -254,7 +245,6 @@ def run(args):
     (output / "run_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {len(assignments)} assignments and {len(terms)} distinct topic terms (seed {seed})")
 
-
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--corpus", type=Path, required=True)
@@ -267,7 +257,6 @@ def main():
     p.add_argument("--baseline-package", type=Path, help="Verify and reuse matching vectors from the original research package")
     p.add_argument("--model-path", type=Path, help="Optional local copy of the pinned MiniLM checkpoint")
     run(p.parse_args())
-
 
 if __name__ == "__main__":
     main()
